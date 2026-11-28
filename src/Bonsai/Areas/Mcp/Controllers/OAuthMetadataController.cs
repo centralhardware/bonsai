@@ -1,4 +1,4 @@
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 using Bonsai.Code.Services.Config;
 using Microsoft.AspNetCore.Mvc;
 
@@ -50,15 +50,9 @@ public class OAuthMetadataController(BonsaiConfigService configService) : Contro
 
     /// <summary>
     /// Returns OAuth 2.0 Protected Resource Metadata (RFC 9728).
+    /// Clients derive their authorization scope from it, so a missing document costs them
+    /// offline_access. The catch-all route serves the resource-path form.
     /// </summary>
-    /// <remarks>
-    /// This is the document the MCP specification (2025-06-18) tells clients to fetch first:
-    /// it points at the authorization server and lists the scopes the resource understands.
-    /// Clients that derive their authorization scope from it send no scope at all when it is
-    /// missing, which silently costs them offline_access - and therefore the refresh token.
-    /// The suffixed route serves the resource-path form, e.g.
-    /// /.well-known/oauth-protected-resource/mcp/server.
-    /// </remarks>
     [HttpGet("/.well-known/oauth-protected-resource")]
     [HttpGet("/.well-known/oauth-protected-resource/{*path}")]
     public IActionResult GetProtectedResourceMetadata(string path = null)
@@ -100,70 +94,70 @@ public class OAuthMetadataController(BonsaiConfigService configService) : Contro
 
 public class OAuthServerMetadata
 {
-    [JsonProperty("issuer")]
+    [JsonPropertyName("issuer")]
     public string Issuer { get; set; }
 
-    [JsonProperty("authorization_endpoint")]
+    [JsonPropertyName("authorization_endpoint")]
     public string AuthorizationEndpoint { get; set; }
 
-    [JsonProperty("token_endpoint")]
+    [JsonPropertyName("token_endpoint")]
     public string TokenEndpoint { get; set; }
 
-    [JsonProperty("userinfo_endpoint")]
+    [JsonPropertyName("userinfo_endpoint")]
     public string UserinfoEndpoint { get; set; }
 
-    [JsonProperty("registration_endpoint")]
+    [JsonPropertyName("registration_endpoint")]
     public string RegistrationEndpoint { get; set; }
 
-    [JsonProperty("jwks_uri")]
+    [JsonPropertyName("jwks_uri")]
     public string JwksUri { get; set; }
 
-    [JsonProperty("scopes_supported")]
+    [JsonPropertyName("scopes_supported")]
     public string[] ScopesSupported { get; set; }
 
-    [JsonProperty("response_types_supported")]
+    [JsonPropertyName("response_types_supported")]
     public string[] ResponseTypesSupported { get; set; }
 
-    [JsonProperty("response_modes_supported")]
+    [JsonPropertyName("response_modes_supported")]
     public string[] ResponseModesSupported { get; set; }
 
-    [JsonProperty("grant_types_supported")]
+    [JsonPropertyName("grant_types_supported")]
     public string[] GrantTypesSupported { get; set; }
 
-    [JsonProperty("token_endpoint_auth_methods_supported")]
+    [JsonPropertyName("token_endpoint_auth_methods_supported")]
     public string[] TokenEndpointAuthMethodsSupported { get; set; }
 
-    [JsonProperty("code_challenge_methods_supported")]
+    [JsonPropertyName("code_challenge_methods_supported")]
     public string[] CodeChallengeMethodsSupported { get; set; }
 
-    [JsonProperty("subject_types_supported")]
+    [JsonPropertyName("subject_types_supported")]
     public string[] SubjectTypesSupported { get; set; }
 
-    [JsonProperty("id_token_signing_alg_values_supported")]
+    [JsonPropertyName("id_token_signing_alg_values_supported")]
     public string[] IdTokenSigningAlgValuesSupported { get; set; }
 
-    [JsonProperty("claims_supported")]
+    [JsonPropertyName("claims_supported")]
     public string[] ClaimsSupported { get; set; }
 
-    [JsonProperty("service_documentation")]
+    [JsonPropertyName("service_documentation")]
     public string ServiceDocumentation { get; set; }
 }
 
 public class OAuthProtectedResourceMetadata
 {
-    [JsonProperty("resource")]
+    [JsonPropertyName("resource")]
     public string Resource { get; set; }
 
-    [JsonProperty("authorization_servers")]
+    [JsonPropertyName("authorization_servers")]
     public string[] AuthorizationServers { get; set; }
 
-    [JsonProperty("scopes_supported")]
+    [JsonPropertyName("scopes_supported")]
     public string[] ScopesSupported { get; set; }
 
-    [JsonProperty("bearer_methods_supported")]
+    [JsonPropertyName("bearer_methods_supported")]
     public string[] BearerMethodsSupported { get; set; }
 
-    [JsonProperty("resource_documentation")]
+    [JsonPropertyName("resource_documentation")]
     public string ResourceDocumentation { get; set; }
 }
 
