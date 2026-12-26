@@ -46,6 +46,7 @@ public static class AppServicesRegistration
         // common
         services.AddSingleton<IGraphvizService, GraphvizService>();
         services.AddTransient<TreeLayoutEngine>();
+        services.AddSingleton<TreeLayoutState>();
         services.AddScoped<MarkdownService>();
         services.AddSingleton<CacheService>();
         services.AddTransient<BonsaiConfigService>();

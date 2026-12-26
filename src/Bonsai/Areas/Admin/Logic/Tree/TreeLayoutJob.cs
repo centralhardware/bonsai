@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Bonsai.Areas.Admin.ViewModels.Tree;
@@ -15,38 +17,92 @@ using Bonsai.Localization;
 using Impworks.Utils.Linq;
 using Impworks.Utils.Strings;
 using Microsoft.EntityFrameworkCore;
+using Newtonsoft.Json;
 using Serilog;
 
 namespace Bonsai.Areas.Admin.Logic.Tree;
 
 public partial class TreeLayoutJob: JobBase
 {
-    public TreeLayoutJob(AppDbContext db, TreeLayoutEngine engine, BonsaiConfigService config, ILogger logger)
+    public TreeLayoutJob(AppDbContext db, TreeLayoutEngine engine, TreeLayoutState state, BonsaiConfigService config, ILogger logger)
     {
         _db = db;
         _engine = engine;
+        _state = state;
         _config = config.GetDynamicConfig();
         _logger = logger;
     }
 
     private readonly AppDbContext _db;
     private readonly TreeLayoutEngine _engine;
+    private readonly TreeLayoutState _state;
     private readonly DynamicConfig _config;
     private readonly ILogger _logger;
 
+    private bool _hasFailures;
+
     protected override async Task ExecuteAsync(CancellationToken token)
     {
-        await _db.Pages.ExecuteUpdateAsync(x => x.SetProperty(p => p.TreeLayoutId, (Guid?)null), token);
-        await _db.TreeLayouts.ExecuteDeleteAsync(token);
-
         var opts = new RelationContextOptions { PeopleOnly = true, TreeRelationsOnly = true };
         var ctx = await RelationContext.LoadContextAsync(_db, opts);
+
+        var hash = GetInputHash(ctx);
+        if (_state.LastInputHash == hash)
+        {
+            _logger.Information("Tree data has not changed, layout skipped.");
+            return;
+        }
+
+        // forgotten until the rebuild succeeds: a cancelled or failed job leaves the layouts incomplete
+        _state.LastInputHash = null;
+
+        await _db.Pages.ExecuteUpdateAsync(x => x.SetProperty(p => p.TreeLayoutId, (Guid?)null), token);
+        await _db.TreeLayouts.ExecuteDeleteAsync(token);
 
         await ProcessPartialTreeAsync(TreeKind.CloseFamily, GetCloseFamilyTree, ctx, token);
         await ProcessPartialTreeAsync(TreeKind.Ancestors, GetAncestorsTree, ctx, token);
         await ProcessPartialTreeAsync(TreeKind.Descendants, GetDescendantsTree, ctx, token);
 
         await ProcessFullTreeAsync(ctx, token);
+
+        token.ThrowIfCancellationRequested();
+
+        if (!_hasFailures)
+            _state.LastInputHash = hash;
+    }
+
+    /// <summary>
+    /// Returns a hash of everything the layouts are built from: tree settings, people's cards and relations.
+    /// </summary>
+    private string GetInputHash(RelationContext ctx)
+    {
+        var input = new
+        {
+            _config.TreeKinds,
+            _config.TreeDirection,
+            _config.TreeViewMode,
+            Pages = ctx.Pages.Values
+                       .OrderBy(x => x.Id)
+                       .Select(x => new
+                       {
+                           x.Id,
+                           x.Key,
+                           x.Title,
+                           x.MaidenName,
+                           x.MainPhotoPath,
+                           x.Gender,
+                           x.IsDead,
+                           Birth = x.BirthDate?.ShortReadableDate,
+                           Death = x.DeathDate?.ShortReadableDate
+                       }),
+            Relations = ctx.Relations.Values
+                           .SelectMany(x => x)
+                           .Select(x => $"{x.SourceId}:{x.DestinationId}:{x.Type}")
+                           .OrderBy(x => x, StringComparer.Ordinal)
+        };
+
+        var bytes = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(input));
+        return Convert.ToHexString(SHA256.HashData(bytes));
     }
 
     /// <summary>

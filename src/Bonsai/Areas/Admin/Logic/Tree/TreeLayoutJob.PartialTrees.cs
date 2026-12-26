@@ -48,6 +48,7 @@ public partial class TreeLayoutJob
             }
             catch (Exception ex) when (ex is not GraphvizNotFoundException)
             {
+                _hasFailures = true;
                 var json = JsonConvert.SerializeObject(tree);
                 _logger.Error(ex.Demystify(), $"Failed to render partial tree ({kind}) for page {page.Id}:\n{json}");
             }
