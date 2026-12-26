@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Linq;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -346,14 +344,6 @@ public partial struct FuzzyDate: IEquatable<FuzzyDate>, IComparable<FuzzyDate>
         Texts.FuzzyDate_NovemberPrecise,
         Texts.FuzzyDate_DecemberPrecise
     ];
-
-    /// <summary>
-    /// Localized month names in all forms used by readable dates.
-    /// </summary>
-    public static IEnumerable<string> MonthWords => MonthNames.Concat(MonthPreciseNames)
-                                                              .Select(x => x.Replace("{0}", "").Trim())
-                                                              .Where(x => x.Length > 0)
-                                                              .Distinct();
 
     #endregion
 

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Claims;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Bonsai.Areas.Admin.ViewModels.Changesets;
 using Bonsai.Areas.Admin.ViewModels.Media;
@@ -13,7 +12,6 @@ using Bonsai.Areas.Front.Logic;
 using Bonsai.Code.DomainModel.Media;
 using Bonsai.Code.Services;
 using Bonsai.Code.Services.Search;
-using Bonsai.Code.Utils.Date;
 using Bonsai.Code.Utils.Helpers;
 using Bonsai.Data;
 using Bonsai.Data.Models;
@@ -59,13 +57,15 @@ public class ChangesetsManagerService
     private readonly IReadOnlyDictionary<ChangesetEntityType, IChangesetRenderer> _renderers;
 
     /// <summary>
-    /// Matches month names in text nodes (not in tags or attributes).
-    /// Required because HtmlDiff only treats latin letters as parts of a word, so localized dates are diffed char by char.
+    /// Fields that contain dates and are compared word by word.
     /// </summary>
-    private static readonly Regex MonthRegex = new(
-        @"\b(" + string.Join("|", FuzzyDate.MonthWords.Select(Regex.Escape)) + @")\b(?![^<>]*>)",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase
-    );
+    private static readonly string[] DateFields =
+    [
+        nameof(PageEditorVM.Facts),
+        nameof(MediaEditorVM.Date),
+        nameof(RelationEditorVM.DurationStart),
+        nameof(RelationEditorVM.DurationEnd)
+    ];
 
     #region Public methods
 
@@ -330,7 +330,9 @@ public class ChangesetsManagerService
                 continue;
 
             var diff = renderer.GetCustomDiff(prevData[idx].PropertyName, prevValue, nextValue)
-                       ?? GetHtmlDiff(prevValue, nextValue);
+                       ?? (DateFields.Contains(prevData[idx].PropertyName)
+                           ? WordDiff.Build(prevValue, nextValue)
+                           : new HtmlDiff.HtmlDiff(prevValue ?? "", nextValue ?? "").Build());
 
             result.Add(new ChangeVM
             {
@@ -340,16 +342,6 @@ public class ChangesetsManagerService
         }
 
         return result;
-    }
-
-    /// <summary>
-    /// Returns the diff of two HTML fragments, keeping month names whole.
-    /// </summary>
-    private static string GetHtmlDiff(string prevValue, string nextValue)
-    {
-        var diff = new HtmlDiff.HtmlDiff(prevValue ?? "", nextValue ?? "");
-        diff.AddBlockExpression(MonthRegex);
-        return diff.Build();
     }
 
     /// <summary>
