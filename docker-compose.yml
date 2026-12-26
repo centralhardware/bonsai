@@ -47,6 +47,7 @@ services:
       - Auth__Yandex__ClientSecret=
       - Auth__Vkontakte__ClientId=
       - Auth__Vkontakte__ClientSecret=
+      - GoogleMaps__ApiKey=
       - WebServer__RequireHttps=false
       - Debug__DetailedExceptions=false
       - ASPNETCORE_ENVIRONMENT=Production

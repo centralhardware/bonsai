@@ -81,6 +81,90 @@
         }
     });
 
+    var suggestPlaces = $('#place-input-template').data('suggest') === true;
+
+    Vue.component('place-input', {
+        template: '#place-input-template',
+        props: ['value'],
+
+        mounted: function() {
+            var self = this;
+            var el = self.$el;
+            var $el = $(el);
+
+            $el.val(self.value || '')
+               // keyup: previewing a suggestion with arrow keys changes the text without an 'input' event
+               .on('input change keyup', emit);
+
+            if (suggestPlaces) {
+                $el.devbridgeAutocomplete({
+                    serviceUrl: '/admin/suggest/places',
+                    paramName: 'query',
+                    minChars: 3,
+                    deferRequestBy: 300,
+                    // an empty result (or a failed lookup) must not block longer queries
+                    preventBadQueries: false,
+                    // free text must never be replaced unless a suggestion is picked explicitly
+                    autoSelectFirst: false,
+                    triggerSelectOnValidInput: false,
+                    onSearchStart: function() {
+                        return document.activeElement === el;
+                    },
+                    transformResult: function(response) {
+                        var places = [];
+                        try {
+                            places = JSON.parse(response);
+                        } catch (e) {
+                            // not a JSON response, e.g. the login page after session expiry
+                        }
+                        return {
+                            suggestions: $.map(places, function(place) {
+                                return { value: place, data: null };
+                            })
+                        };
+                    },
+                    onSelect: emit,
+                    // Google's policy requires attribution for suggestions shown without a map
+                    beforeRender: function(container) {
+                        $('<div class="autocomplete-attribution" translate="no">Google Maps</div>')
+                            // keeps the input focused, otherwise a click leaves the dropdown open
+                            .on('mousedown', function(e) { e.preventDefault(); })
+                            .appendTo(container);
+                    }
+                });
+
+                // a late response must not open the dropdown under a field which has lost focus
+                $el.on('blur', function() {
+                    $el.devbridgeAutocomplete().abortAjax();
+                });
+            }
+
+            // no comparison with self.value: the prop is stale until the next render, and Vue ignores unchanged values anyway
+            function emit() {
+                self.$emit('input', el.value);
+            }
+        },
+
+        watch: {
+            value: function (value) {
+                // only update on external changes, otherwise the caret is reset
+                if (this.$el.value !== (value || '')) {
+                    this.$el.value = value || '';
+                }
+            }
+        },
+
+        beforeDestroy: function() {
+            var $el = $(this.$el);
+            var autocomplete = suggestPlaces && $el.devbridgeAutocomplete();
+            if (autocomplete) {
+                autocomplete.disable();
+                autocomplete.dispose();
+            }
+            $el.off();
+        }
+    });
+
     Vue.component('duration-picker', {
         template: '#duration-picker-template',
         props: ['value', 'size', 'margin'],

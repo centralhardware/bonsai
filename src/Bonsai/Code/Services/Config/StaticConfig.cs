@@ -12,6 +12,7 @@ public class StaticConfig
     public WebServerConfig WebServer { get; set; }
     public DemoModeConfig DemoMode { get; set; }
     public AuthConfig Auth { get; set; }
+    public GoogleMapsConfig GoogleMaps { get; set; }
     public string Locale { get; set; }
     public string BuildCommit { get; set; }
 }
@@ -93,4 +94,15 @@ public class GenericAuthConfig
 {
     public string ClientId { get; set; }
     public string ClientSecret { get; set; }
+}
+
+/// <summary>
+/// Google Maps Platform properties.
+/// </summary>
+public class GoogleMapsConfig
+{
+    /// <summary>
+    /// Server-side key with "Places API (New)" enabled. Optional: place suggestions are disabled without it.
+    /// </summary>
+    public string ApiKey { get; set; }
 }

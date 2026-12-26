@@ -1,4 +1,5 @@
-﻿using Bonsai.Areas.Admin.Logic;
+﻿using System;
+using Bonsai.Areas.Admin.Logic;
 using Bonsai.Areas.Admin.Logic.Changesets;
 using Bonsai.Areas.Admin.Logic.MediaHandlers;
 using Bonsai.Areas.Admin.Logic.Tree;
@@ -58,6 +59,7 @@ public partial class Startup
         services.AddScoped<MediaManagerService>();
         services.AddScoped<ChangesetsManagerService>();
         services.AddScoped<SuggestService>();
+        services.AddHttpClient<PlaceSuggestService>(x => x.Timeout = TimeSpan.FromSeconds(5));
         services.AddScoped<NotificationsService>();
 
         services.AddScoped<IChangesetRenderer, MediaChangesetRenderer>();

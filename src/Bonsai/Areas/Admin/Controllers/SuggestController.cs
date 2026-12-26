@@ -11,7 +11,7 @@ namespace Bonsai.Areas.Admin.Controllers;
 /// Controller for ajax lookups.
 /// </summary>
 [Route("admin")]
-public class SuggestController(SuggestService suggestSvc) : AdminControllerBase
+public class SuggestController(SuggestService suggestSvc, PlaceSuggestService placeSvc) : AdminControllerBase
 {
     /// <summary>
     /// Suggests pages for relation destination / media tag.
@@ -33,6 +33,17 @@ public class SuggestController(SuggestService suggestSvc) : AdminControllerBase
     {
         var pages = await suggestSvc.SuggestRelationPagesAsync(vm);
         return Json(pages);
+    }
+
+    /// <summary>
+    /// Suggests full place names for address-related facts.
+    /// </summary>
+    [HttpGet]
+    [Route("suggest/places")]
+    public async Task<ActionResult> SuggestPlaces([FromQuery] string query)
+    {
+        var places = await placeSvc.SuggestPlacesAsync(query);
+        return Json(places);
     }
 
     /// <summary>

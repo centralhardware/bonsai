@@ -53,6 +53,8 @@ A family wiki and photoalbum engine.
     * Save Google authorization credentials to `Auth__Google__ClientId` and `Auth__Google__ClientSecret` config properties
     * Set `Auth__AllowPasswordAuth=false` if you want to disable the less-secure password authorization
 
+    To get place name suggestions (birth, death and burial places, addresses), create a key in Google Cloud with "Places API (New)" enabled and put it in `GoogleMaps__ApiKey`. Without it these fields are ordinary text inputs.
+
 5. Bring everything up using `docker compose`:
    ```
    docker-compose -f docker-compose.lite.yml up -d
