@@ -13,6 +13,7 @@ using Bonsai.Areas.Front.Logic;
 using Bonsai.Code.DomainModel.Media;
 using Bonsai.Code.Services;
 using Bonsai.Code.Services.Search;
+using Bonsai.Code.Utils.Date;
 using Bonsai.Code.Utils.Helpers;
 using Bonsai.Data;
 using Bonsai.Data.Models;
@@ -58,10 +59,13 @@ public class ChangesetsManagerService
     private readonly IReadOnlyDictionary<ChangesetEntityType, IChangesetRenderer> _renderers;
 
     /// <summary>
-    /// Matches whole words in text nodes, skipping tags, attributes and HTML entities.
-    /// Required because HtmlDiff only treats latin letters as parts of a word, so other alphabets are diffed char by char.
+    /// Matches month names in text nodes (not in tags or attributes).
+    /// Required because HtmlDiff only treats latin letters as parts of a word, so localized dates are diffed char by char.
     /// </summary>
-    private static readonly Regex WordRegex = new(@"(?<![\w&#<\/])\w+(?![^<>]*>)", RegexOptions.Compiled);
+    private static readonly Regex MonthRegex = new(
+        @"\b(" + string.Join("|", FuzzyDate.MonthWords.Select(Regex.Escape)) + @")\b(?![^<>]*>)",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase
+    );
 
     #region Public methods
 
@@ -339,12 +343,12 @@ public class ChangesetsManagerService
     }
 
     /// <summary>
-    /// Returns the word-by-word diff of two HTML fragments.
+    /// Returns the diff of two HTML fragments, keeping month names whole.
     /// </summary>
     private static string GetHtmlDiff(string prevValue, string nextValue)
     {
         var diff = new HtmlDiff.HtmlDiff(prevValue ?? "", nextValue ?? "");
-        diff.AddBlockExpression(WordRegex);
+        diff.AddBlockExpression(MonthRegex);
         return diff.Build();
     }
 
