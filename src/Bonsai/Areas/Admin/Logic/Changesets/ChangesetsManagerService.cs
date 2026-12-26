@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Bonsai.Areas.Admin.ViewModels.Changesets;
 using Bonsai.Areas.Admin.ViewModels.Media;
@@ -55,6 +56,12 @@ public class ChangesetsManagerService
     private readonly RelationsManagerService _rels;
     private readonly ISearchEngine _search;
     private readonly IReadOnlyDictionary<ChangesetEntityType, IChangesetRenderer> _renderers;
+
+    /// <summary>
+    /// Matches whole words in text nodes, skipping tags, attributes and HTML entities.
+    /// Required because HtmlDiff only treats latin letters as parts of a word, so other alphabets are diffed char by char.
+    /// </summary>
+    private static readonly Regex WordRegex = new(@"(?<![\w&#<\/])\w+(?![^<>]*>)", RegexOptions.Compiled);
 
     #region Public methods
 
@@ -319,7 +326,7 @@ public class ChangesetsManagerService
                 continue;
 
             var diff = renderer.GetCustomDiff(prevData[idx].PropertyName, prevValue, nextValue)
-                       ?? new HtmlDiff.HtmlDiff(prevValue ?? "", nextValue ?? "").Build();
+                       ?? GetHtmlDiff(prevValue, nextValue);
 
             result.Add(new ChangeVM
             {
@@ -329,6 +336,16 @@ public class ChangesetsManagerService
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Returns the word-by-word diff of two HTML fragments.
+    /// </summary>
+    private static string GetHtmlDiff(string prevValue, string nextValue)
+    {
+        var diff = new HtmlDiff.HtmlDiff(prevValue ?? "", nextValue ?? "");
+        diff.AddBlockExpression(WordRegex);
+        return diff.Build();
     }
 
     /// <summary>
