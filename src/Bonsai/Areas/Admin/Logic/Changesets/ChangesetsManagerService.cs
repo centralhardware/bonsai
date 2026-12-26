@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Bonsai.Areas.Admin.ViewModels.Changesets;
 using Bonsai.Areas.Admin.ViewModels.Media;
@@ -66,6 +67,16 @@ public class ChangesetsManagerService
         nameof(RelationEditorVM.DurationStart),
         nameof(RelationEditorVM.DurationEnd)
     ];
+
+    /// <summary>
+    /// Matches non-ASCII characters encoded by Razor as numeric HTML entities.
+    /// </summary>
+    private static readonly Regex EncodedCharRegex = new("&#x([0-9A-F]+);", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Matches whole words in text nodes, skipping tags, attributes and HTML entities.
+    /// </summary>
+    private static readonly Regex WordRegex = new(@"(?<![\w&#<\/])\w+(?![^<>]*>)", RegexOptions.Compiled);
 
     #region Public methods
 
@@ -331,7 +342,7 @@ public class ChangesetsManagerService
 
             var diff = renderer.GetCustomDiff(prevData[idx].PropertyName, prevValue, nextValue)
                        ?? (DateFields.Contains(prevData[idx].PropertyName)
-                           ? WordDiff.Build(prevValue, nextValue)
+                           ? GetWordDiff(prevValue, nextValue)
                            : new HtmlDiff.HtmlDiff(prevValue ?? "", nextValue ?? "").Build());
 
             result.Add(new ChangeVM
@@ -342,6 +353,24 @@ public class ChangesetsManagerService
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Returns the diff of two HTML fragments, comparing words of any alphabet as a whole.
+    /// </summary>
+    private static string GetWordDiff(string prevValue, string nextValue)
+    {
+        var diff = new HtmlDiff.HtmlDiff(Decode(prevValue), Decode(nextValue));
+        diff.AddBlockExpression(WordRegex);
+        return diff.Build();
+
+        // ASCII entities (&#x27; and alike) are kept, so no markup can appear from the text
+        string Decode(string value) => EncodedCharRegex.Replace(
+            value ?? "",
+            m => Convert.ToInt32(m.Groups[1].Value, 16) is var code && code > 127
+                ? char.ConvertFromUtf32(code)
+                : m.Value
+        );
     }
 
     /// <summary>
